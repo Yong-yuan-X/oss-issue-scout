@@ -25,7 +25,7 @@ from .github_api import (
     search_issue_candidates,
 )
 from .output import render_results
-from .scoring import ScoredIssue, score_issues
+from .scoring import ScoredIssue, load_preset, score_issues
 
 
 def _clean_exclude_repos(raw: list[str]) -> list[str]:
@@ -61,6 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--preset",
         choices=("default", "junior", "intermediate", "senior"),
         default="default",
+        help="one of the built-in presets (default, junior, intermediate, senior)",
+    )
+    search_parser.add_argument(
+        "--preset-file",
+        help="path to a custom preset JSON file; scoring uses that definition instead of the built-in presets",
     )
     search_parser.add_argument("--exclude-repo", action="append", default=[],
         help="exclude a repository (owner/name) from results; can be repeated")
@@ -81,6 +86,17 @@ def _positive_int(value: str) -> int:
     if parsed > MAX_USER_LIMIT:
         raise argparse.ArgumentTypeError(f"must be at most {MAX_USER_LIMIT}")
     return parsed
+
+
+def _resolve_preset(args: argparse.Namespace) -> str | dict:
+    """Return o preset pronto para o scorer.
+
+    Presets próprios (default, junior, ...) são devolvidos como a string usada
+    pelo scorer; um arquivo customizado retorna o dicionário já validado.
+    """
+    if args.preset_file:
+        return load_preset(args.preset_file)
+    return args.preset
 
 
 def _run_search(args: argparse.Namespace) -> int:
@@ -163,7 +179,7 @@ def _select_search_results(
         if issue.repo.casefold() not in exclude_lower:
             issues_by_url.setdefault(issue.url, issue)
 
-    scored_results = score_issues(list(issues_by_url.values()), args.preset)
+    scored_results = score_issues(list(issues_by_url.values()), _resolve_preset(args))
     recommended_results = _select_results(
         scored_results,
         limit=args.limit,
@@ -179,7 +195,7 @@ def _select_search_results(
         )
         if len(backfill_results) >= args.limit:
             return backfill_results
-        scored_results = score_issues(list(issues_by_url.values()), args.preset)
+        scored_results = score_issues(list(issues_by_url.values()), _resolve_preset(args))
         allow_low_scores = True
 
     if allow_low_scores and (
@@ -220,7 +236,7 @@ def _backfill_recommendations(
                 if issue.repo.casefold() not in exclude_lower:
                     issues_by_url.setdefault(issue.url, issue)
 
-            scored_results = score_issues(list(issues_by_url.values()), args.preset)
+            scored_results = score_issues(list(issues_by_url.values()), _resolve_preset(args))
             recommended_results = _select_results(
                 scored_results,
                 limit=args.limit,
@@ -232,7 +248,7 @@ def _backfill_recommendations(
                 sleep(BACKFILL_DELAY_SECONDS)
 
     return _select_results(
-        score_issues(list(issues_by_url.values()), args.preset),
+        score_issues(list(issues_by_url.values()), _resolve_preset(args)),
         limit=args.limit,
         allow_low_scores=False,
     )

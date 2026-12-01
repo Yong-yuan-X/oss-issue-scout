@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 
-
 GITHUB_TOKEN_ENV = "GITHUB_TOKEN"
 DEBUG_ENV = "OSS_ISSUE_SCOUT_DEBUG"
 DEBUG_TRUE_VALUES = {"1", "true", "yes", "on"}

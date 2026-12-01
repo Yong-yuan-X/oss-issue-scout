@@ -1,8 +1,9 @@
-from flask import Flask, request, jsonify
-from flask_cors import CORS
 import argparse
-import sys
 import os
+import sys
+
+from flask import Flask, jsonify, request
+from flask_cors import CORS
 
 WEB_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(WEB_DIR)
@@ -88,8 +89,6 @@ def search():
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
     except GitHubAPIError as e:
-        return jsonify({'error': str(e)}), 500
-    except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':

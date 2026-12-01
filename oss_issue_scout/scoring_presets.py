@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-
 RuleType = Literal["reason", "warning"]
 
 
@@ -155,6 +154,15 @@ default = {
         ),
     ],
 
+    "has_open_pr": [
+        ScoreRule(
+            minimum=1,
+            maximum=1,
+            score_delta=-30,
+            message="already has an open PR",
+            rule_type="warning",
+        ),
+    ],
 
     "special_rules": [
         SpecialRule(

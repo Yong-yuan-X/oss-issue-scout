@@ -2,8 +2,7 @@ import importlib
 import unittest
 from unittest.mock import patch
 
-import oss_issue_scout.config as config
-
+from oss_issue_scout import config
 from oss_issue_scout.config import (
     BACKFILL_DELAY_SECONDS,
     BACKFILL_PER_PAGE,

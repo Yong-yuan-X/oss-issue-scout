@@ -83,6 +83,39 @@ class ScoringTests(unittest.TestCase):
             sorted((result.score for result in scored), reverse=True),
         )
 
+    def test_has_open_pr_reduces_score(self) -> None:
+        taken = Issue(
+            repo="example/taken",
+            title="Already has a PR",
+            url="https://github.com/example/taken/issues/1",
+            language="python",
+            stars=12_000,
+            labels=("good first issue",),
+            updated_days=1,
+            repo_last_issue_updated_days=1,
+            repo_beginner_issue_count=3,
+            comments=1,
+            has_open_pr=True,
+        )
+        free = Issue(
+            repo="example/free",
+            title="Free to take",
+            url="https://github.com/example/free/issues/1",
+            language="python",
+            stars=12_000,
+            labels=("good first issue",),
+            updated_days=1,
+            repo_last_issue_updated_days=1,
+            repo_beginner_issue_count=3,
+            comments=1,
+            has_open_pr=False,
+        )
+        scored_taken = score_issue(taken)
+        scored_free = score_issue(free)
+
+        self.assertLess(scored_taken.score, scored_free.score)
+        self.assertIn("already has an open PR", scored_taken.warnings)
+
     def test_beginner_label_bonus_requires_repo_depth(self) -> None:
         issue = Issue(
             repo="example/thin",
