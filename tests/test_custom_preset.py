@@ -138,6 +138,33 @@ class CustomPresetScorerTest(unittest.TestCase):
             os.unlink(path)
 
 
+    def test_load_preset_rejects_invalid_rule_type(self):
+        preset = json.loads(CUST_PRESET_JSON)
+        preset["stars"][0]["rule_type"] = "invalid"
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(preset, handle)
+            path = handle.name
+        try:
+            with self.assertRaises(ValueError) as raised:
+                load_preset(path)
+            self.assertIn("rule_type", str(raised.exception))
+        finally:
+            os.unlink(path)
+
+    def test_load_preset_rejects_invalid_special_rule_type(self):
+        preset = json.loads(CUST_PRESET_JSON)
+        preset["special_rules"][0]["rule_type"] = "invalid"
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(preset, handle)
+            path = handle.name
+        try:
+            with self.assertRaises(ValueError) as raised:
+                load_preset(path)
+            self.assertIn("rule_type", str(raised.exception))
+        finally:
+            os.unlink(path)
+
+
 class CustomPresetCliFlagTest(unittest.TestCase):
     """Sanity check that the CLI honours a custom preset file."""
 

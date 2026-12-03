@@ -122,6 +122,7 @@ def load_preset(path: str) -> dict:
 
     rule_sections = ("stars", "updated_days", "repo_last_issue_updated_days", "comments")
     rule_keys = ("minimum", "maximum", "score_delta", "message", "rule_type")
+    valid_rule_types = {"reason", "warning"}
     for section in rule_sections:
         for index, rule in enumerate(preset.get(section, [])):
             if not isinstance(rule, dict):
@@ -129,6 +130,11 @@ def load_preset(path: str) -> dict:
             for key in rule_keys:
                 if key not in rule:
                     raise ValueError(f"rule in '{section}' is missing key {key!r}")
+            if rule["rule_type"] not in valid_rule_types:
+                raise ValueError(
+                    f"rule in '{section}' has invalid rule_type "
+                    f"{rule['rule_type']!r} (expected 'reason' or 'warning')"
+                )
 
     special_rule_keys = ("labels_any", "repo_beginner_issue_count_min", "score_delta", "message", "rule_type")
     for index, rule in enumerate(preset.get("special_rules", [])):
@@ -137,6 +143,11 @@ def load_preset(path: str) -> dict:
         for key in special_rule_keys:
             if key not in rule:
                 raise ValueError(f"special rule {index} is missing key {key!r}")
+        if rule["rule_type"] not in valid_rule_types:
+            raise ValueError(
+                f"special rule {index} has invalid rule_type "
+                f"{rule['rule_type']!r} (expected 'reason' or 'warning')"
+            )
         # JSON arrays are converted to sets so the scorer can use set operations.
         labels = rule.get("labels_any")
         if isinstance(labels, list):
