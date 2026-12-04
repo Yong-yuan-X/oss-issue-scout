@@ -38,6 +38,25 @@ class WebApiTests(unittest.TestCase):
         self.assertIsNone(search.call_args.args[0].stars_max)
 
     @patch("web.api._search_recommended", return_value=[])
+    def test_search_passes_preset_file_attribute_to_search(self, search) -> None:
+        response = self.client.get("/api/search")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(search.call_args.args[0].preset_file)
+
+    @patch(
+        "web.api._search_recommended",
+        side_effect=RuntimeError("secret internal detail"),
+    )
+    def test_unexpected_search_error_returns_json_without_leaking_details(self, search) -> None:
+        response = self.client.get("/api/search")
+
+        self.assertEqual(response.status_code, 500)
+        payload = response.get_json()
+        self.assertIn("error", payload)
+        self.assertNotIn("secret internal detail", str(payload))
+
+    @patch("web.api._search_recommended", return_value=[])
     def test_search_rejects_non_integer_repo_updated_days(self, search) -> None:
         response = self.client.get("/api/search?repo_updated_days=recent")
 

@@ -109,6 +109,11 @@ def _run_search(args: argparse.Namespace) -> int:
     """Execute the search sub-command and return an exit code."""
     args.exclude_repo = _clean_exclude_repos(args.exclude_repo)
     try:
+        args.resolved_preset = _resolve_preset(args)
+    except (ValueError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    try:
         results = _search_recommended(args)
     except GitHubAPIError as error:
         print(f"error: {error}", file=sys.stderr)
@@ -185,7 +190,7 @@ def _select_search_results(
         if issue.repo.casefold() not in exclude_lower:
             issues_by_url.setdefault(issue.url, issue)
 
-    scored_results = score_issues(list(issues_by_url.values()), _resolve_preset(args))
+    scored_results = score_issues(list(issues_by_url.values()), args.resolved_preset)
     recommended_results = _select_results(
         scored_results,
         limit=args.limit,
@@ -202,7 +207,7 @@ def _select_search_results(
         )
         if len(backfill_results) >= args.limit:
             return backfill_results
-        scored_results = score_issues(list(issues_by_url.values()), _resolve_preset(args))
+        scored_results = score_issues(list(issues_by_url.values()), args.resolved_preset)
         allow_low_scores = True
 
     if allow_low_scores and (
@@ -244,7 +249,7 @@ def _backfill_recommendations(
                 if issue.repo.casefold() not in exclude_lower:
                     issues_by_url.setdefault(issue.url, issue)
 
-            scored_results = score_issues(list(issues_by_url.values()), _resolve_preset(args))
+            scored_results = score_issues(list(issues_by_url.values()), args.resolved_preset)
             recommended_results = _select_results(
                 scored_results,
                 limit=args.limit,
@@ -257,7 +262,7 @@ def _backfill_recommendations(
                 sleep(BACKFILL_DELAY_SECONDS)
 
     return _select_results(
-        score_issues(list(issues_by_url.values()), _resolve_preset(args)),
+        score_issues(list(issues_by_url.values()), args.resolved_preset),
         limit=args.limit,
         min_score=args.min_score,
         allow_low_scores=False,

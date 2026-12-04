@@ -53,6 +53,8 @@ def search():
         args_obj.repo_updated_days = validate_int(repo_updated_days, 'repo_updated_days')
         args_obj.limit = validate_int(limit, 'limit', min_val=1, max_val=MAX_USER_LIMIT)
         args_obj.preset = preset
+        args_obj.preset_file = None
+        args_obj.resolved_preset = preset
         args_obj.format = 'json'
         args_obj.query = query if query else None
         args_obj.exclude_repo = exclude_repo
@@ -90,6 +92,9 @@ def search():
         return jsonify({'error': str(e)}), 400
     except GitHubAPIError as e:
         return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('unexpected error while searching issues')
+        return jsonify({'error': 'unexpected search error'}), 500
 
 if __name__ == '__main__':
     import os

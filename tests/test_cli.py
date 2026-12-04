@@ -1,5 +1,7 @@
 import contextlib
 import io
+import os
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -446,9 +448,35 @@ class CliTests(unittest.TestCase):
             [result],
         )
 
+    def test_invalid_preset_file_fails_before_any_network_call(self) -> None:
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            handle.write("{not valid json")
+            path = handle.name
+        stderr = io.StringIO()
+        try:
+            with (
+                patch(
+                    "oss_issue_scout.cli.search_issue_candidates",
+                    side_effect=AssertionError("network called"),
+                ) as search,
+                contextlib.redirect_stderr(stderr),
+            ):
+                exit_code = main(["search", "--preset-file", path])
+        finally:
+            os.unlink(path)
+
+        self.assertEqual(exit_code, 1)
+        search.assert_not_called()
+        self.assertIn("error:", stderr.getvalue())
+
     def test_select_results_respects_min_score(self) -> None:
         high = ScoredIssue(issue=_issue("Alpha high"), score=95, reasons=(), warnings=())
-        low = ScoredIssue(issue=_issue("Zulu low"), score=50, reasons=(), warnings=())
+        low = ScoredIssue(
+            issue=_issue("Zulu low", repo="example/other"),
+            score=50,
+            reasons=(),
+            warnings=(),
+        )
 
         selected = _select_results(
             [high, low], limit=2, allow_low_scores=False, min_score=80
@@ -458,21 +486,27 @@ class CliTests(unittest.TestCase):
 
     def test_search_filters_results_below_min_score(self) -> None:
         high = ScoredIssue(issue=_issue("Alpha high"), score=95, reasons=(), warnings=())
-        low = ScoredIssue(issue=_issue("Zulu low"), score=50, reasons=(), warnings=())
+        low = ScoredIssue(
+            issue=_issue("Zulu low", repo="example/other"),
+            score=50,
+            reasons=(),
+            warnings=(),
+        )
         stdout = io.StringIO()
 
         with (
             patch(
                 "oss_issue_scout.cli.search_issue_candidates",
                 return_value=IssueSearchResult(
-                    issues=[_issue("Alpha high"), _issue("Zulu low")],
-                    exhausted=False,
+                    issues=[high.issue, low.issue],
+                    exhausted=True,
                 ),
             ),
             patch("oss_issue_scout.cli.score_issues", return_value=[high, low]),
+            patch("oss_issue_scout.cli._backfill_recommendations", return_value=[]),
             contextlib.redirect_stdout(stdout),
         ):
-            exit_code = main(["search", "--min-score", "80", "--limit", "1"])
+            exit_code = main(["search", "--min-score", "80", "--limit", "2"])
 
         self.assertEqual(exit_code, 0)
         output = stdout.getvalue()

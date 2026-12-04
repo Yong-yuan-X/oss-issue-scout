@@ -114,7 +114,56 @@ class CustomPresetScorerTest(unittest.TestCase):
             os.unlink(path)
         self.assertNotIn("active repo", custom.reasons)
         self.assertNotIn("issue updated in the last 3 days", custom.reasons)
+        self.assertNotIn("somewhat active repo", custom.reasons)
+        self.assertNotIn("issue updated today", custom.reasons)
         self.assertGreater(custom.score, 0)
+
+    def test_load_preset_rejects_non_string_rule_type(self):
+        preset = json.loads(CUST_PRESET_JSON)
+        preset["stars"][0]["rule_type"] = ["reason"]
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(preset, handle)
+            path = handle.name
+        try:
+            with self.assertRaises(ValueError) as raised:
+                load_preset(path)
+            self.assertIn("rule_type", str(raised.exception))
+        finally:
+            os.unlink(path)
+
+    def test_load_preset_rejects_unknown_section(self):
+        preset = json.loads(CUST_PRESET_JSON)
+        preset["bogus_section"] = []
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(preset, handle)
+            path = handle.name
+        try:
+            with self.assertRaises(ValueError) as raised:
+                load_preset(path)
+            self.assertIn("bogus_section", str(raised.exception))
+        finally:
+            os.unlink(path)
+
+    def test_load_preset_validates_has_open_pr_rules(self):
+        preset = json.loads(CUST_PRESET_JSON)
+        preset["has_open_pr"] = [
+            {
+                "minimum": 1,
+                "maximum": 1,
+                "score_delta": -30,
+                "message": "already has an open PR",
+                "rule_type": "bogus",
+            }
+        ]
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(preset, handle)
+            path = handle.name
+        try:
+            with self.assertRaises(ValueError) as raised:
+                load_preset(path)
+            self.assertIn("has_open_pr", str(raised.exception))
+        finally:
+            os.unlink(path)
 
     def test_unknown_preset_file_raises_value_error(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
