@@ -446,6 +446,39 @@ class CliTests(unittest.TestCase):
             [result],
         )
 
+    def test_select_results_respects_min_score(self) -> None:
+        high = ScoredIssue(issue=_issue("Alpha high"), score=95, reasons=(), warnings=())
+        low = ScoredIssue(issue=_issue("Zulu low"), score=50, reasons=(), warnings=())
+
+        selected = _select_results(
+            [high, low], limit=2, allow_low_scores=False, min_score=80
+        )
+
+        self.assertEqual([result.issue.title for result in selected], ["Alpha high"])
+
+    def test_search_filters_results_below_min_score(self) -> None:
+        high = ScoredIssue(issue=_issue("Alpha high"), score=95, reasons=(), warnings=())
+        low = ScoredIssue(issue=_issue("Zulu low"), score=50, reasons=(), warnings=())
+        stdout = io.StringIO()
+
+        with (
+            patch(
+                "oss_issue_scout.cli.search_issue_candidates",
+                return_value=IssueSearchResult(
+                    issues=[_issue("Alpha high"), _issue("Zulu low")],
+                    exhausted=False,
+                ),
+            ),
+            patch("oss_issue_scout.cli.score_issues", return_value=[high, low]),
+            contextlib.redirect_stdout(stdout),
+        ):
+            exit_code = main(["search", "--min-score", "80", "--limit", "1"])
+
+        self.assertEqual(exit_code, 0)
+        output = stdout.getvalue()
+        self.assertIn("Alpha high", output)
+        self.assertNotIn("Zulu low", output)
+
     def test_search_limits_results_from_same_repo_to_two_for_limit_six(self) -> None:
         results = [
             _scored_issue("A1", repo="example/one"),
