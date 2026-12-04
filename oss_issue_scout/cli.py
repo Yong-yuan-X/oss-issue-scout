@@ -58,6 +58,12 @@ def build_parser() -> argparse.ArgumentParser:
     search_parser.add_argument("--repo-updated-days", type=int)
     search_parser.add_argument("--limit", type=_positive_int, default=6)
     search_parser.add_argument(
+        "--min-score",
+        type=float,
+        default=None,
+        help="Minimum score to include (default: the preset's recommended minimum)",
+    )
+    search_parser.add_argument(
         "--preset",
         choices=("default", "junior", "intermediate", "senior"),
         default="default",
@@ -167,6 +173,7 @@ def _select_search_results(
     recommended_results = _select_results(
         scored_results,
         limit=args.limit,
+        min_score=args.min_score,
         allow_low_scores=False,
     )
     if len(recommended_results) >= args.limit:
@@ -190,6 +197,7 @@ def _select_search_results(
         return _select_results(
             scored_results,
             limit=args.limit,
+            min_score=args.min_score,
             allow_low_scores=True,
         )
 
@@ -224,6 +232,7 @@ def _backfill_recommendations(
             recommended_results = _select_results(
                 scored_results,
                 limit=args.limit,
+                min_score=args.min_score,
                 allow_low_scores=False,
             )
             if len(recommended_results) >= args.limit:
@@ -234,6 +243,7 @@ def _backfill_recommendations(
     return _select_results(
         score_issues(list(issues_by_url.values()), args.preset),
         limit=args.limit,
+        min_score=args.min_score,
         allow_low_scores=False,
     )
 
@@ -288,14 +298,20 @@ def _select_results(
     *,
     limit: int,
     allow_low_scores: bool,
+    min_score: float | None = None,
 ) -> list[ScoredIssue]:
     """Select up to *limit* scored issues, enforcing a per-repo cap and optional minimum score."""
+    effective_min_score = (
+        min_score
+        if min_score is not None
+        else (0 if allow_low_scores else MIN_RECOMMENDED_SCORE)
+    )
     selected: list[ScoredIssue] = []
     repo_counts: dict[str, int] = {}
     per_repo_limit = _per_repo_result_limit(limit)
 
     for result in results:
-        if not allow_low_scores and result.score < MIN_RECOMMENDED_SCORE:
+        if result.score < effective_min_score:
             continue
         repo = result.issue.repo
         if repo_counts.get(repo, 0) >= per_repo_limit:
