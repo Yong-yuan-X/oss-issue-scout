@@ -92,4 +92,11 @@ def _join(values: tuple[str, ...]) -> str:
 
 
 def _escape_markdown(value: str) -> str:
-    return value.replace("|", "\\|")
+    # Células de tabela não podem conter quebras de linha (quebrariam a linha);
+    # '|' é escapado.
+    return (
+        value.replace("\r\n", " ")
+        .replace("\r", " ")
+        .replace("\n", " ")
+        .replace("|", "\\|")
+    )

@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-
 RuleType = Literal["reason", "warning"]
 
 
@@ -155,6 +154,24 @@ default = {
         ),
     ],
 
+    "has_open_pr": [
+        ScoreRule(
+            minimum=1,
+            maximum=1,
+            score_delta=-30,
+            message="already has an open PR",
+            rule_type="warning",
+        ),
+    ],
+    "repo_beginner_issue_count": [
+        ScoreRule(
+            minimum=0,
+            maximum=1,
+            score_delta=-10,
+            message="repo may not be beginner-friendly",
+            rule_type="warning",
+        ),
+    ],
 
     "special_rules": [
         SpecialRule(
@@ -254,7 +271,7 @@ junior = {
                 "good first issue",
                 "documentation",
             },
-            repo_beginner_issue_count_min=3,
+            repo_beginner_issue_count_min=1,
             score_delta=20,
             message="beginner-friendly label",
             rule_type="reason",
@@ -264,7 +281,7 @@ junior = {
             labels_any={
                 "help wanted",
             },
-            repo_beginner_issue_count_min=3,
+            repo_beginner_issue_count_min=1,
             score_delta=5,
             message="maintainers welcome contributions",
             rule_type="reason",
@@ -453,7 +470,7 @@ senior = {
                 "bug",
                 "enhancement",
             },
-            repo_beginner_issue_count_min=3,
+            repo_beginner_issue_count_min=5,
             score_delta=20,
             message="technical issue suitable for experienced contributors",
             rule_type="reason",

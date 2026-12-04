@@ -83,24 +83,114 @@ class ScoringTests(unittest.TestCase):
             sorted((result.score for result in scored), reverse=True),
         )
 
-    def test_beginner_label_bonus_requires_repo_depth(self) -> None:
-        issue = Issue(
-            repo="example/thin",
-            title="Small docs cleanup",
-            url="https://github.com/example/thin/issues/1",
+    def test_has_open_pr_reduces_score(self) -> None:
+        taken = Issue(
+            repo="example/taken",
+            title="Already has a PR",
+            url="https://github.com/example/taken/issues/1",
             language="python",
             stars=12_000,
             labels=("good first issue",),
             updated_days=1,
             repo_last_issue_updated_days=1,
-            repo_beginner_issue_count=2,
+            repo_beginner_issue_count=3,
+            comments=1,
+            has_open_pr=True,
+        )
+        free = Issue(
+            repo="example/free",
+            title="Free to take",
+            url="https://github.com/example/free/issues/1",
+            language="python",
+            stars=12_000,
+            labels=("good first issue",),
+            updated_days=1,
+            repo_last_issue_updated_days=1,
+            repo_beginner_issue_count=3,
             comments=1,
             has_open_pr=False,
         )
+        scored_taken = score_issue(taken)
+        scored_free = score_issue(free)
+
+        self.assertLess(scored_taken.score, scored_free.score)
+        self.assertIn("already has an open PR", scored_taken.warnings)
+
+    def test_beginner_label_bonus_requires_repo_depth(self) -> None:
+        issue = _issue(repo="example/thin", repo_beginner_issue_count=2)
 
         scored = score_issue(issue)
 
         self.assertNotIn("welcoming label", scored.reasons)
+
+    def test_low_beginner_issue_count_warns_repo_is_not_beginner_friendly(self) -> None:
+        issue = _issue(repo="example/thin", repo_beginner_issue_count=1)
+
+        scored = score_issue(issue)
+
+        self.assertNotIn("welcoming label", scored.reasons)
+        self.assertIn("repo may not be beginner-friendly", scored.warnings)
+
+    def test_senior_beginner_bonus_requires_repo_depth(self) -> None:
+        shallow = _issue(
+            repo="example/shallow",
+            title="Help wanted bug",
+            stars=5_000,
+            labels=("help wanted", "bug"),
+            repo_beginner_issue_count=4,
+        )
+        deep = _issue(
+            repo="example/deep",
+            title="Help wanted bug deep",
+            stars=5_000,
+            labels=("help wanted", "bug"),
+            repo_beginner_issue_count=5,
+        )
+
+        scored_shallow = score_issues([shallow], preset="senior")[0]
+        scored_deep = score_issues([deep], preset="senior")[0]
+
+        self.assertNotIn(
+            "technical issue suitable for experienced contributors",
+            scored_shallow.reasons,
+        )
+        self.assertIn(
+            "technical issue suitable for experienced contributors",
+            scored_deep.reasons,
+        )
+
+    def test_preset_beginner_bonus_depth_trio(self) -> None:
+        cases = (
+            ("default", "welcoming label", ("good first issue",), 2, 3),
+            ("junior", "beginner-friendly label", ("good first issue",), 0, 1),
+            ("senior", "technical issue suitable for experienced contributors", ("help wanted",), 4, 5),
+        )
+        for preset, message, labels, below, at_min in cases:
+            with self.subTest(preset=preset):
+                denied = score_issues(
+                    [
+                        _issue(
+                            repo=f"example/{preset}-below",
+                            labels=labels,
+                            repo_beginner_issue_count=below,
+                            stars=5_000,
+                        )
+                    ],
+                    preset=preset,
+                )[0]
+                allowed = score_issues(
+                    [
+                        _issue(
+                            repo=f"example/{preset}-ok",
+                            labels=labels,
+                            repo_beginner_issue_count=at_min,
+                            stars=5_000,
+                        )
+                    ],
+                    preset=preset,
+                )[0]
+                self.assertNotIn(message, denied.reasons)
+                self.assertIn(message, allowed.reasons)
 
     def test_junior_preset_uses_junior_scoring_rules(self) -> None:
         issue = _issue(

@@ -50,6 +50,31 @@ class OutputTests(unittest.TestCase):
         self.assertNotIn("stars", rendered.splitlines()[0])
         self.assertNotIn("labels", rendered.splitlines()[0])
 
+    def test_markdown_flattens_newlines_and_escapes_pipes(self) -> None:
+        """Células de tabela markdown não podem conter quebra de linha (quebraria
+        a linha), e '|' deve ser escapado. Um título com \n e | não pode
+        produzir linhas extras nem quebrar a tabela."""
+        issue = Issue(
+            repo="example/project",
+            title="Add | pipe and\nnew line",
+            url="https://github.com/example/project/issues/2",
+            language="python",
+            stars=100,
+            labels=(),
+            updated_days=1,
+            repo_last_issue_updated_days=1,
+            repo_beginner_issue_count=1,
+            comments=0,
+            has_open_pr=False,
+        )
+        rendered = render_markdown(score_issues([issue]))
+        lines = rendered.splitlines()
+
+        # header + separador + 1 linha de corpo = 3 linhas (o \n não deve inflar).
+        self.assertEqual(len(lines), 3)
+        # pipe escapado
+        self.assertIn(r"\|", rendered)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,16 +1,16 @@
 import contextlib
 import io
 import unittest
-from urllib.error import HTTPError
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from oss_issue_scout.github_api import (
-    GitHubAPIError,
-    Issue,
     MAX_GRAPHQL_PAGE_SIZE,
     MAX_GRAPHQL_SEARCH_PAGES,
     MAX_REST_SEARCH_PAGES,
     MIN_REPO_OPEN_ISSUES,
+    GitHubAPIError,
+    Issue,
     _build_issue_query,
     _build_repo_issue_query,
     _request_graphql,
@@ -18,8 +18,6 @@ from oss_issue_scout.github_api import (
     backfill_issue_candidates,
     search_issue_candidates,
     search_issues,
-    _search_issue_candidates_graphql,
-    _search_issue_candidates_rest,
 )
 
 
@@ -350,10 +348,9 @@ class SearchIssuesTests(unittest.TestCase):
                     _http_error(502),
                 ],
             ) as urlopen,
-            patch("oss_issue_scout.github_api.sleep"),
+            patch("oss_issue_scout.github_api.sleep"),self.assertRaises(GitHubAPIError)
         ):
-            with self.assertRaises(GitHubAPIError):
-                _request_graphql("query { viewer { login } }", {})
+            _request_graphql("query { viewer { login } }", {})
 
         self.assertEqual(urlopen.call_count, 5)
 
@@ -490,10 +487,9 @@ class SearchIssuesTests(unittest.TestCase):
                     },
                 ),
             ),
-            contextlib.redirect_stderr(stderr),
+            contextlib.redirect_stderr(stderr),self.assertRaises(GitHubAPIError)
         ):
-            with self.assertRaises(GitHubAPIError):
-                _request_json("/search/issues", {"q": "is:issue"})
+            _request_json("/search/issues", {"q": "is:issue"})
 
         output = stderr.getvalue()
         self.assertIn("rate limit headers", output)
