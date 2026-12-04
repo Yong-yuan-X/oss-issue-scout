@@ -117,23 +117,19 @@ class ScoringTests(unittest.TestCase):
         self.assertIn("already has an open PR", scored_taken.warnings)
 
     def test_beginner_label_bonus_requires_repo_depth(self) -> None:
-        issue = Issue(
-            repo="example/thin",
-            title="Small docs cleanup",
-            url="https://github.com/example/thin/issues/1",
-            language="python",
-            stars=12_000,
-            labels=("good first issue",),
-            updated_days=1,
-            repo_last_issue_updated_days=1,
-            repo_beginner_issue_count=2,
-            comments=1,
-            has_open_pr=False,
-        )
+        issue = _issue(repo="example/thin", repo_beginner_issue_count=2)
 
         scored = score_issue(issue)
 
         self.assertNotIn("welcoming label", scored.reasons)
+
+    def test_low_beginner_issue_count_warns_repo_is_not_beginner_friendly(self) -> None:
+        issue = _issue(repo="example/thin", repo_beginner_issue_count=1)
+
+        scored = score_issue(issue)
+
+        self.assertNotIn("welcoming label", scored.reasons)
+        self.assertIn("repo may not be beginner-friendly", scored.warnings)
 
     def test_junior_preset_uses_junior_scoring_rules(self) -> None:
         issue = _issue(

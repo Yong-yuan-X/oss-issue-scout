@@ -163,6 +163,15 @@ default = {
             rule_type="warning",
         ),
     ],
+    "repo_beginner_issue_count": [
+        ScoreRule(
+            minimum=0,
+            maximum=1,
+            score_delta=-10,
+            message="repo may not be beginner-friendly",
+            rule_type="warning",
+        ),
+    ],
 
     "special_rules": [
         SpecialRule(
