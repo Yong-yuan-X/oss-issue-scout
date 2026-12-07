@@ -1,5 +1,6 @@
 import json
 import unittest
+from dataclasses import replace
 
 from oss_issue_scout.github_api import Issue
 from oss_issue_scout.output import render_json, render_markdown, render_table
@@ -49,6 +50,23 @@ class OutputTests(unittest.TestCase):
         self.assertNotIn("language", rendered.splitlines()[0])
         self.assertNotIn("stars", rendered.splitlines()[0])
         self.assertNotIn("labels", rendered.splitlines()[0])
+
+    def test_table_pads_titles_by_display_width(self) -> None:
+        result = self.results[0]
+        base_issue = result.issue
+        titles = ("修正案", "🐛", "Docs", "Cafe\u0301")
+        results = [
+            replace(result, issue=replace(base_issue, title=title))
+            for title in titles
+        ]
+
+        header, divider, *rows = render_table(results).splitlines()
+
+        self.assertIn("title   url", header)
+        self.assertEqual(divider.split("  ")[2], "------")
+        for row, title_field in zip(rows, ("修正案  ", "🐛      ", "Docs    ", "Cafe\u0301    ")):
+            with self.subTest(title_field=title_field):
+                self.assertIn(f"{base_issue.repo}  {title_field}{base_issue.url}", row)
 
 
 if __name__ == "__main__":

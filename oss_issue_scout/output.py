@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from typing import Any
 
 from .scoring import ScoredIssue
@@ -73,18 +74,33 @@ def render_json(results: list[ScoredIssue]) -> str:
     return json.dumps(payload, indent=2)
 
 
+def _display_width(value: str) -> int:
+    """Estimate terminal columns from Unicode character widths.
+
+    Ambiguous characters count as narrow. Terminals may render some emoji
+    sequences as a single glyph even though this counts them character by character.
+    """
+    return sum(
+        2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+        for char in value
+        if unicodedata.category(char) not in ("Mn", "Me", "Cf")
+    )
+
+
 def _plain_table(headers: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
-    widths = [
-        max(len(header), *(len(row[index]) for row in rows)) if rows else len(header)
-        for index, header in enumerate(headers)
+    table = [headers, *rows]
+    cell_widths = [tuple(_display_width(cell) for cell in row) for row in table]
+    widths = [max(column) for column in zip(*cell_widths)]
+    lines = [
+        "  ".join(
+            cell + " " * (width - cell_width)
+            for cell, cell_width, width in zip(row, row_widths, widths)
+        )
+        for row, row_widths in zip(table, cell_widths)
     ]
-    header_line = "  ".join(header.ljust(widths[index]) for index, header in enumerate(headers))
     divider = "  ".join("-" * width for width in widths)
-    body = [
-        "  ".join(cell.ljust(widths[index]) for index, cell in enumerate(row))
-        for row in rows
-    ]
-    return "\n".join([header_line, divider, *body])
+    lines.insert(1, divider)
+    return "\n".join(lines)
 
 
 def _join(values: tuple[str, ...]) -> str:
