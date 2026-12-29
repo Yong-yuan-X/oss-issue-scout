@@ -968,6 +968,28 @@ class MultipleFilterTests(unittest.TestCase):
             for language in languages:
                 self.assertIn(f"language:{language}", query)
 
+    def test_repo_query_includes_search_keywords(self) -> None:
+        query = _build_repo_issue_query(
+            repo="example/project",
+            query="timeout handling",
+            language=None,
+            stars_max=None,
+            label=None,
+            updated_days=None,
+        )
+
+        self.assertIn('"timeout handling"', query)
+
+    def test_backfill_request_includes_search_keywords(self) -> None:
+        with patch(
+            "oss_issue_scout.github_api._request_json",
+            return_value={"items": []},
+        ) as request:
+            backfill_issue_candidates(repo="example/project", query="timeout handling")
+
+        request.assert_called_once()
+        self.assertIn('"timeout handling"', request.call_args.args[1]["q"])
+
     def test_query_rejects_more_than_six_languages(self) -> None:
         languages = ["python", "rust", "go", "java", "javascript", "typescript", "swift"]
         for builder, kwargs in (

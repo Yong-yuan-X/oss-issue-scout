@@ -267,6 +267,7 @@ def _backfill_repo(
         return backfill_issue_candidates(
             repo=repo,
             known_issues=list(issues_by_url.values()),
+            query=args.query,
             language=args.language,
             stars_min=args.stars_min,
             stars_max=args.stars_max,

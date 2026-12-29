@@ -147,6 +147,26 @@ class CliTests(unittest.TestCase):
         self.assertIn("High score", output)
         self.assertIn("Backfilled high score", output)
 
+    def test_search_passes_query_to_backfill(self) -> None:
+        with (
+            patch(
+                "oss_issue_scout.cli.search_issue_candidates",
+                return_value=IssueSearchResult(
+                    issues=[_issue("High score")],
+                    exhausted=True,
+                ),
+            ),
+            patch(
+                "oss_issue_scout.cli.backfill_issue_candidates",
+                return_value=[],
+            ) as backfill,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            exit_code = main(["search", "--query", "parser", "--limit", "2"])
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(backfill.call_args.kwargs["query"], "parser")
+
     def test_search_stops_backfilling_after_results_are_filled(self) -> None:
         stdout = io.StringIO()
 

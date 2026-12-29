@@ -193,6 +193,7 @@ def backfill_issue_candidates(
     *,
     repo: str,
     known_issues: list[Issue] | None = None,
+    query: str | None = None,
     language: str | list[str] | None = None,
     stars_min: int | None = None,
     stars_max: int | None = None,
@@ -234,6 +235,7 @@ def backfill_issue_candidates(
             {
                 "q": _build_repo_issue_query(
                     repo=repo,
+                    query=query,
                     language=language,
                     stars_max=stars_max,
                     label=label,
@@ -856,6 +858,7 @@ def _build_issue_query(
 def _build_repo_issue_query(
     *,
     repo: str,
+    query: str | None = None,
     language: str | list[str] | None,
     stars_max: int | None,
     label: str | list[str] | None,
@@ -869,6 +872,8 @@ def _build_repo_issue_query(
         "-linked:pr",
         "no:assignee",
     ]
+    if query:
+        parts.append(_quote_query_value(query))
     languages = _filter_values(language)
     if len(languages) > 6:
         raise GitHubAPIError(
