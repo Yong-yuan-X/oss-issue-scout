@@ -990,6 +990,30 @@ class MultipleFilterTests(unittest.TestCase):
 
         self.assertEqual(seen, ["request-token"])
 
+    def test_request_token_reaches_repo_supplement_threads(self) -> None:
+        seen = []
+
+        def fake_lookup(repo):
+            seen.append(github_api._get_token())
+            return 0
+
+        with (
+            patch("oss_issue_scout.github_api._get_repo_last_issue_updated_days", fake_lookup),
+            patch("oss_issue_scout.github_api._get_repo_open_issue_count", fake_lookup),
+            patch("oss_issue_scout.github_api._get_repo_beginner_issue_count", fake_lookup),
+            ThreadPoolExecutor(max_workers=1) as executor,
+            github_api.use_token("request-token"),
+        ):
+            github_api._load_repo_supplements(
+                candidates=[{"repo": "example/project", "labels": ("good first issue",)}],
+                executor=executor,
+                repo_activity_cache={},
+                repo_open_issue_count_cache={},
+                repo_beginner_issue_count_cache={},
+            )
+
+        self.assertEqual(seen, ["request-token"] * 3)
+
     def test_query_rejects_more_than_six_languages(self) -> None:
         languages = ["python", "rust", "go", "java", "javascript", "typescript", "swift"]
         for builder, kwargs in (
