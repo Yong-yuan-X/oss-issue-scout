@@ -1,9 +1,11 @@
 import contextlib
 import io
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError
 from unittest.mock import patch
 
+from oss_issue_scout import github_api
 from oss_issue_scout.github_api import (
     GitHubAPIError,
     Issue,
@@ -967,6 +969,26 @@ class MultipleFilterTests(unittest.TestCase):
             self.assertEqual(query.count("language:"), 6)
             for language in languages:
                 self.assertIn(f"language:{language}", query)
+
+    def test_request_token_reaches_worker_threads(self) -> None:
+        seen = []
+
+        def fake_get_repo(repo):
+            seen.append(github_api._get_token())
+            return {}
+
+        with (
+            patch("oss_issue_scout.github_api._get_repo", fake_get_repo),
+            ThreadPoolExecutor(max_workers=1) as executor,
+            github_api.use_token("request-token"),
+        ):
+            github_api._load_repo_metadata(
+                batch=[({}, "example/project")],
+                executor=executor,
+                repo_cache={},
+            )
+
+        self.assertEqual(seen, ["request-token"])
 
     def test_query_rejects_more_than_six_languages(self) -> None:
         languages = ["python", "rust", "go", "java", "javascript", "typescript", "swift"]

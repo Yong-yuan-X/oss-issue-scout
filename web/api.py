@@ -10,7 +10,7 @@ sys.path.insert(0, PROJECT_ROOT)
 
 from oss_issue_scout.cli import _search_recommended
 from oss_issue_scout.config import MAX_USER_LIMIT
-from oss_issue_scout.github_api import GitHubAPIError
+from oss_issue_scout.github_api import GitHubAPIError, use_token
 
 app = Flask(__name__)
 CORS(app, origins=['http://localhost:8000', 'http://127.0.0.1:8000', 'http://[::]:8000'], allow_headers=['Authorization', 'Content-Type'])
@@ -56,17 +56,7 @@ def search():
         args_obj.query = query if query else None
         args_obj.exclude_repo = exclude_repo
         
-        if token:
-            original_token = os.environ.get('GITHUB_TOKEN')
-            try:
-                os.environ['GITHUB_TOKEN'] = token
-                results = _search_recommended(args_obj)
-            finally:
-                if original_token is None:
-                    os.environ.pop('GITHUB_TOKEN', None)
-                else:
-                    os.environ['GITHUB_TOKEN'] = original_token
-        else:
+        with use_token(token):
             results = _search_recommended(args_obj)
         
         issues = []
