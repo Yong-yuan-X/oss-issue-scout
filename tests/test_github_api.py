@@ -968,6 +968,18 @@ class MultipleFilterTests(unittest.TestCase):
             for language in languages:
                 self.assertIn(f"language:{language}", query)
 
+    def test_repo_query_includes_search_keywords(self) -> None:
+        query = _build_repo_issue_query(
+            repo="example/project",
+            query="timeout handling",
+            language=None,
+            stars_max=None,
+            label=None,
+            updated_days=None,
+        )
+
+        self.assertIn('"timeout handling"', query)
+
     def test_query_rejects_more_than_six_languages(self) -> None:
         languages = ["python", "rust", "go", "java", "javascript", "typescript", "swift"]
         for builder, kwargs in (
