@@ -5,10 +5,12 @@ import os
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from time import perf_counter, sleep
-from typing import Any
+from typing import Any, Iterator
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -81,6 +83,9 @@ query SearchIssues($query: String!, $first: Int!, $after: String) {
   }
 }
 """
+
+# Per-request token override. Unlike os.environ, this is not shared between threads.
+_token_override: ContextVar[str | None] = ContextVar("github_token", default=None)
 
 
 class GitHubAPIError(RuntimeError):
@@ -602,7 +607,7 @@ def _load_repo_metadata(
             repo_cache[repo] = repo_info
             continue
 
-        futures[repo] = (executor.submit(_get_repo, repo), perf_counter())
+        futures[repo] = (executor.submit(copy_context().run, _get_repo, repo), perf_counter())
 
     for repo, (future, started) in futures.items():
         repo_cache[repo] = future.result()
@@ -776,7 +781,7 @@ def _load_repo_supplements(
         repo = candidate["repo"]
         if repo not in repo_activity_cache and repo not in activity_futures:
             activity_futures[repo] = (
-                executor.submit(_get_repo_last_issue_updated_days, repo),
+                executor.submit(copy_context().run, _get_repo_last_issue_updated_days, repo),
                 perf_counter(),
             )
         if (
@@ -784,7 +789,7 @@ def _load_repo_supplements(
             and repo not in open_issue_count_futures
         ):
             open_issue_count_futures[repo] = (
-                executor.submit(_get_repo_open_issue_count, repo),
+                executor.submit(copy_context().run, _get_repo_open_issue_count, repo),
                 perf_counter(),
             )
         if (
@@ -793,7 +798,7 @@ def _load_repo_supplements(
             and repo not in beginner_futures
         ):
             beginner_futures[repo] = (
-                executor.submit(_get_repo_beginner_issue_count, repo),
+                executor.submit(copy_context().run, _get_repo_beginner_issue_count, repo),
                 perf_counter(),
             )
 
@@ -891,8 +896,18 @@ def _build_repo_issue_query(
     return " ".join(parts)
 
 
+@contextmanager
+def use_token(token: str | None) -> Iterator[None]:
+    """Use *token* for requests made in this context, instead of GITHUB_TOKEN."""
+    reset = _token_override.set(token)
+    try:
+        yield
+    finally:
+        _token_override.reset(reset)
+
+
 def _get_token() -> str | None:
-    return os.environ.get(GITHUB_TOKEN_ENV)
+    return _token_override.get() or os.environ.get(GITHUB_TOKEN_ENV)
 
 def _request_graphql(query: str, variables: dict[str, Any]) -> dict[str, Any]:
     token = _get_token()

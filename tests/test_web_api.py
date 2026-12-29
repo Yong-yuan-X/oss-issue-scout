@@ -1,10 +1,13 @@
+import os
 import sys
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from oss_issue_scout.github_api import _get_token
 from web.api import app
 
 WEB_INDEX = Path(__file__).parents[1] / "web" / "index.html"
@@ -47,6 +50,36 @@ class WebApiTests(unittest.TestCase):
             {"error": "Invalid repo_updated_days: must be an integer"},
         )
         search.assert_not_called()
+
+    def test_concurrent_searches_keep_their_own_tokens(self) -> None:
+        barrier = threading.Barrier(2, timeout=5)
+        seen = {}
+
+        def fake_search(args):
+            barrier.wait()
+            seen[args.query] = _get_token()
+            # neither request may finish (and clean up) until both have read their token
+            barrier.wait()
+            return []
+
+        def request(name: str) -> None:
+            app.test_client().get(
+                f"/api/search?query={name}",
+                headers={"Authorization": f"Bearer token-{name}"},
+            )
+
+        with (
+            patch.dict(os.environ, {"GITHUB_TOKEN": "server-token"}),
+            patch("web.api._search_recommended", side_effect=fake_search),
+        ):
+            threads = [threading.Thread(target=request, args=(name,)) for name in ("a", "b")]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self.assertEqual(os.environ["GITHUB_TOKEN"], "server-token")
+
+        self.assertEqual(seen, {"a": "token-a", "b": "token-b"})
 
 
 class WebUiTests(unittest.TestCase):
